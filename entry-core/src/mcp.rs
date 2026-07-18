@@ -1,8 +1,8 @@
-use std::path::PathBuf;
 use std::net::SocketAddr;
+use std::path::PathBuf;
 
 use rmcp::handler::server::wrapper::Parameters;
-use rmcp::{schemars, tool, tool_router, ServiceExt, transport::stdio};
+use rmcp::{schemars, tool, tool_router, transport::stdio, ServiceExt};
 use tokio_util::sync::CancellationToken;
 
 use crate::{format, search, storage};
@@ -11,7 +11,9 @@ use crate::{format, search, storage};
 struct AddEntryParams {
     #[schemars(description = "Title for the new entry")]
     title: String,
-    #[schemars(description = "Body content for the entry (markdown). If omitted, a default template is used.")]
+    #[schemars(
+        description = "Body content for the entry (markdown). If omitted, a default template is used."
+    )]
     #[serde(default)]
     content: Option<String>,
 }
@@ -34,7 +36,9 @@ struct ListParams {
 
 #[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
 struct GetEntryParams {
-    #[schemars(description = "Path to the entry file (relative to entries dir, e.g. entries/2026/07/18/my-note.md)")]
+    #[schemars(
+        description = "Path to the entry file (relative to entries dir, e.g. entries/2026/07/18/my-note.md)"
+    )]
     path: String,
 }
 
@@ -45,7 +49,9 @@ pub struct EntryServer {
 
 #[tool_router(server_handler)]
 impl EntryServer {
-    #[tool(description = "Create a new diary entry with a title and optional content. Returns the path to the created file. The entry is auto-committed to git.")]
+    #[tool(
+        description = "Create a new diary entry with a title and optional content. Returns the path to the created file. The entry is auto-committed to git."
+    )]
     async fn add_entry(&self, Parameters(params): Parameters<AddEntryParams>) -> String {
         let entries_dir = self.entries_dir.clone();
         tokio::task::spawn_blocking(move || {
@@ -58,14 +64,22 @@ impl EntryServer {
                         let msg = crate::git::commit_message_for_entry(&entry.title, &entry.date);
                         let _ = crate::git::auto_commit(&repo, &entry.path, &msg);
                     }
-                    format!("Created entry: {}\nPath: {}", entry.title, entries_dir.join(&entry.path).display())
+                    format!(
+                        "Created entry: {}\nPath: {}",
+                        entry.title,
+                        entries_dir.join(&entry.path).display()
+                    )
                 }
                 Err(e) => format!("Error creating entry: {}", e),
             }
-        }).await.unwrap()
+        })
+        .await
+        .unwrap()
     }
 
-    #[tool(description = "Search across all diary entries by keyword. Returns matching entries with titles, dates, and paths.")]
+    #[tool(
+        description = "Search across all diary entries by keyword. Returns matching entries with titles, dates, and paths."
+    )]
     async fn search_entry(&self, Parameters(params): Parameters<SearchParams>) -> String {
         let entries_dir = self.entries_dir.clone();
         tokio::task::spawn_blocking(move || {
@@ -82,16 +96,24 @@ impl EntryServer {
                 }
                 Err(e) => format!("Error searching: {}", e),
             }
-        }).await.unwrap()
+        })
+        .await
+        .unwrap()
     }
 
-    #[tool(description = "List diary entries, optionally filtered by date range. Returns entries sorted newest first.")]
+    #[tool(
+        description = "List diary entries, optionally filtered by date range. Returns entries sorted newest first."
+    )]
     async fn list_entry(&self, Parameters(params): Parameters<ListParams>) -> String {
         let entries_dir = self.entries_dir.clone();
         tokio::task::spawn_blocking(move || {
-            let since = params.since.as_deref()
+            let since = params
+                .since
+                .as_deref()
                 .and_then(|s| chrono::NaiveDate::parse_from_str(s, "%Y-%m-%d").ok());
-            let until = params.until.as_deref()
+            let until = params
+                .until
+                .as_deref()
                 .and_then(|s| chrono::NaiveDate::parse_from_str(s, "%Y-%m-%d").ok());
 
             match storage::list_entries(&entries_dir, since, until) {
@@ -107,7 +129,9 @@ impl EntryServer {
                 }
                 Err(e) => format!("Error listing: {}", e),
             }
-        }).await.unwrap()
+        })
+        .await
+        .unwrap()
     }
 
     #[tool(description = "Get the full content of a diary entry by its path.")]
@@ -124,7 +148,9 @@ impl EntryServer {
                 Ok(entry) => entry.body,
                 Err(e) => format!("Error reading entry: {}", e),
             }
-        }).await.unwrap()
+        })
+        .await
+        .unwrap()
     }
 }
 
@@ -132,9 +158,13 @@ pub async fn run_server(entries_dir: &std::path::Path) -> Result<(), Box<dyn std
     let server = EntryServer {
         entries_dir: entries_dir.to_path_buf(),
     };
-    let service = server.serve(stdio()).await
+    let service = server
+        .serve(stdio())
+        .await
         .map_err(|e| format!("Failed to start MCP server: {}", e))?;
-    service.waiting().await
+    service
+        .waiting()
+        .await
         .map_err(|e| format!("MCP server error: {}", e))?;
     Ok(())
 }
@@ -144,11 +174,10 @@ pub async fn run_http_server(
     addr: SocketAddr,
     cancel_token: CancellationToken,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    use std::sync::Arc;
     use rmcp::transport::streamable_http_server::{
-        StreamableHttpServerConfig, StreamableHttpService,
-        session::local::LocalSessionManager,
+        session::local::LocalSessionManager, StreamableHttpServerConfig, StreamableHttpService,
     };
+    use std::sync::Arc;
 
     let config = StreamableHttpServerConfig::default()
         .with_stateful_mode(true)
@@ -166,8 +195,7 @@ pub async fn run_http_server(
         config,
     );
 
-    let app = axum::Router::new()
-        .route("/mcp", axum::routing::any_service(service));
+    let app = axum::Router::new().route("/mcp", axum::routing::any_service(service));
 
     eprintln!("Entry MCP server listening on http://{}/mcp", addr);
 

@@ -4,9 +4,9 @@ use tokio::sync::Mutex;
 use tokio_util::sync::CancellationToken;
 
 use tauri::{
+    image::Image,
     menu::{MenuBuilder, MenuItemBuilder},
     tray::TrayIconBuilder,
-    image::Image,
     Manager,
 };
 
@@ -25,18 +25,33 @@ struct AppState {
 
 fn claude_config_path() -> Option<PathBuf> {
     #[cfg(target_os = "macos")]
-    { Some(dirs::home_dir()?.join("Library/Application Support/Claude/claude_desktop_config.json")) }
+    {
+        Some(
+            dirs::home_dir()?.join("Library/Application Support/Claude/claude_desktop_config.json"),
+        )
+    }
     #[cfg(target_os = "windows")]
-    { Some(dirs::config_dir()?.join("Claude/claude_desktop_config.json")) }
+    {
+        Some(dirs::config_dir()?.join("Claude/claude_desktop_config.json"))
+    }
     #[cfg(target_os = "linux")]
-    { Some(dirs::config_dir()?.join("Claude/claude_desktop_config.json")) }
+    {
+        Some(dirs::config_dir()?.join("Claude/claude_desktop_config.json"))
+    }
 }
 
 fn is_installed_in_claude() -> bool {
-    let Some(path) = claude_config_path() else { return false };
-    let Ok(content) = std::fs::read_to_string(&path) else { return false };
-    let Ok(config) = serde_json::from_str::<serde_json::Value>(&content) else { return false };
-    config.get("mcpServers")
+    let Some(path) = claude_config_path() else {
+        return false;
+    };
+    let Ok(content) = std::fs::read_to_string(&path) else {
+        return false;
+    };
+    let Ok(config) = serde_json::from_str::<serde_json::Value>(&content) else {
+        return false;
+    };
+    config
+        .get("mcpServers")
         .and_then(|s| s.get("entry"))
         .is_some()
 }
@@ -50,7 +65,11 @@ fn entry_binary_path() -> PathBuf {
 }
 
 fn has_claude_code() -> bool {
-    let cmd = if cfg!(target_os = "windows") { "where" } else { "which" };
+    let cmd = if cfg!(target_os = "windows") {
+        "where"
+    } else {
+        "which"
+    };
     std::process::Command::new(cmd)
         .arg("claude")
         .output()
@@ -66,13 +85,24 @@ fn is_installed_in_claude_code() -> bool {
         .unwrap_or(false)
 }
 
-fn install_to_claude_code(entries_dir: &PathBuf) -> Result<(), String> {
+fn install_to_claude_code(entries_dir: &std::path::Path) -> Result<(), String> {
     let binary = entry_binary_path();
     let binary_str = binary.to_string_lossy().to_string();
     let dir_str = entries_dir.to_string_lossy().to_string();
 
     let output = std::process::Command::new("claude")
-        .args(["mcp", "add", "--scope", "user", "entry", "--", &binary_str, "mcp", "--dir", &dir_str])
+        .args([
+            "mcp",
+            "add",
+            "--scope",
+            "user",
+            "entry",
+            "--",
+            &binary_str,
+            "mcp",
+            "--dir",
+            &dir_str,
+        ])
         .output()
         .map_err(|e| format!("Failed to run claude: {}", e))?;
 
@@ -84,15 +114,13 @@ fn install_to_claude_code(entries_dir: &PathBuf) -> Result<(), String> {
     }
 }
 
-fn install_to_claude(entries_dir: &PathBuf) -> Result<(), String> {
-    let config_path = claude_config_path()
-        .ok_or("Could not find home directory")?;
+fn install_to_claude(entries_dir: &std::path::Path) -> Result<(), String> {
+    let config_path = claude_config_path().ok_or("Could not find home directory")?;
 
     let mut config: serde_json::Value = if config_path.exists() {
         let content = std::fs::read_to_string(&config_path)
             .map_err(|e| format!("Failed to read config: {}", e))?;
-        serde_json::from_str(&content)
-            .map_err(|e| format!("Failed to parse config: {}", e))?
+        serde_json::from_str(&content).map_err(|e| format!("Failed to parse config: {}", e))?
     } else {
         serde_json::json!({})
     };
@@ -101,17 +129,22 @@ fn install_to_claude(entries_dir: &PathBuf) -> Result<(), String> {
     let binary_str = binary.to_string_lossy().to_string();
     let dir_str = entries_dir.to_string_lossy().to_string();
 
-    let servers = config.as_object_mut()
+    let servers = config
+        .as_object_mut()
         .ok_or("Config is not an object")?
         .entry("mcpServers")
         .or_insert_with(|| serde_json::json!({}));
 
-    servers.as_object_mut()
+    servers
+        .as_object_mut()
         .ok_or("mcpServers is not an object")?
-        .insert("entry".to_string(), serde_json::json!({
-            "command": binary_str,
-            "args": ["mcp", "--dir", dir_str]
-        }));
+        .insert(
+            "entry".to_string(),
+            serde_json::json!({
+                "command": binary_str,
+                "args": ["mcp", "--dir", dir_str]
+            }),
+        );
 
     if let Some(parent) = config_path.parent() {
         let _ = std::fs::create_dir_all(parent);
@@ -119,8 +152,7 @@ fn install_to_claude(entries_dir: &PathBuf) -> Result<(), String> {
 
     let content = serde_json::to_string_pretty(&config)
         .map_err(|e| format!("Failed to serialize config: {}", e))?;
-    std::fs::write(&config_path, content)
-        .map_err(|e| format!("Failed to write config: {}", e))?;
+    std::fs::write(&config_path, content).map_err(|e| format!("Failed to write config: {}", e))?;
 
     Ok(())
 }
@@ -178,17 +210,17 @@ pub fn run() {
                 } else {
                     "Install in Claude Code"
                 };
-                Some(MenuItemBuilder::new(code_label)
-                    .id("install_claude_code")
-                    .enabled(!installed_code)
-                    .build(app)?)
+                Some(
+                    MenuItemBuilder::new(code_label)
+                        .id("install_claude_code")
+                        .enabled(!installed_code)
+                        .build(app)?,
+                )
             } else {
                 None
             };
 
-            let quit_item = MenuItemBuilder::new("Quit")
-                .id("quit")
-                .build(app)?;
+            let quit_item = MenuItemBuilder::new("Quit").id("quit").build(app)?;
 
             let mut menu = MenuBuilder::new(app)
                 .item(&status_item)
@@ -198,10 +230,7 @@ pub fn run() {
             if let Some(ref code_item) = install_code_item {
                 menu = menu.item(code_item);
             }
-            let menu = menu
-                .separator()
-                .item(&quit_item)
-                .build()?;
+            let menu = menu.separator().item(&quit_item).build()?;
 
             let _tray = TrayIconBuilder::with_id("entry-tray")
                 .icon(Image::from_bytes(include_bytes!("../icons/icon.png"))?)
@@ -209,65 +238,66 @@ pub fn run() {
                 .tooltip("Entry MCP Server")
                 .menu(&menu)
                 .show_menu_on_left_click(true)
-                .on_menu_event(|app_handle, event| {
-                    match event.id().as_ref() {
-                        "quit" => {
-                            let state = app_handle.state::<AppState>();
-                            let server = state.server.clone();
-                            let app = app_handle.clone();
-                            tauri::async_runtime::spawn(async move {
-                                let s = server.lock().await;
-                                s.cancel_token.cancel();
-                                drop(s);
-                                app.exit(0);
-                            });
-                        }
-                        "install_claude" => {
-                            let state = app_handle.state::<AppState>();
-                            let server = state.server.clone();
-                            let app = app_handle.clone();
-                            tauri::async_runtime::spawn(async move {
-                                let s = server.lock().await;
-                                let dir = s.entries_dir.clone();
-                                drop(s);
-                                match install_to_claude(&dir) {
-                                    Ok(()) => {
-                                        eprintln!("Installed entry MCP server in Claude Desktop config");
-                                        let state = app.state::<AppState>();
-                                        let _ = state.install_item.set_text("Claude Desktop: Installed ✓");
-                                        let _ = state.install_item.set_enabled(false);
-                                    }
-                                    Err(e) => {
-                                        eprintln!("Failed to install: {}", e);
-                                    }
-                                }
-                            });
-                        }
-                        "install_claude_code" => {
-                            let state = app_handle.state::<AppState>();
-                            let server = state.server.clone();
-                            let app = app_handle.clone();
-                            tauri::async_runtime::spawn(async move {
-                                let s = server.lock().await;
-                                let dir = s.entries_dir.clone();
-                                drop(s);
-                                match install_to_claude_code(&dir) {
-                                    Ok(()) => {
-                                        eprintln!("Installed entry MCP server in Claude Code");
-                                        let state = app.state::<AppState>();
-                                        if let Some(ref item) = state.install_code_item {
-                                            let _ = item.set_text("Claude Code: Installed ✓");
-                                            let _ = item.set_enabled(false);
-                                        }
-                                    }
-                                    Err(e) => {
-                                        eprintln!("Failed to install in Claude Code: {}", e);
-                                    }
-                                }
-                            });
-                        }
-                        _ => {}
+                .on_menu_event(|app_handle, event| match event.id().as_ref() {
+                    "quit" => {
+                        let state = app_handle.state::<AppState>();
+                        let server = state.server.clone();
+                        let app = app_handle.clone();
+                        tauri::async_runtime::spawn(async move {
+                            let s = server.lock().await;
+                            s.cancel_token.cancel();
+                            drop(s);
+                            app.exit(0);
+                        });
                     }
+                    "install_claude" => {
+                        let state = app_handle.state::<AppState>();
+                        let server = state.server.clone();
+                        let app = app_handle.clone();
+                        tauri::async_runtime::spawn(async move {
+                            let s = server.lock().await;
+                            let dir = s.entries_dir.clone();
+                            drop(s);
+                            match install_to_claude(&dir) {
+                                Ok(()) => {
+                                    eprintln!(
+                                        "Installed entry MCP server in Claude Desktop config"
+                                    );
+                                    let state = app.state::<AppState>();
+                                    let _ =
+                                        state.install_item.set_text("Claude Desktop: Installed ✓");
+                                    let _ = state.install_item.set_enabled(false);
+                                }
+                                Err(e) => {
+                                    eprintln!("Failed to install: {}", e);
+                                }
+                            }
+                        });
+                    }
+                    "install_claude_code" => {
+                        let state = app_handle.state::<AppState>();
+                        let server = state.server.clone();
+                        let app = app_handle.clone();
+                        tauri::async_runtime::spawn(async move {
+                            let s = server.lock().await;
+                            let dir = s.entries_dir.clone();
+                            drop(s);
+                            match install_to_claude_code(&dir) {
+                                Ok(()) => {
+                                    eprintln!("Installed entry MCP server in Claude Code");
+                                    let state = app.state::<AppState>();
+                                    if let Some(ref item) = state.install_code_item {
+                                        let _ = item.set_text("Claude Code: Installed ✓");
+                                        let _ = item.set_enabled(false);
+                                    }
+                                }
+                                Err(e) => {
+                                    eprintln!("Failed to install in Claude Code: {}", e);
+                                }
+                            }
+                        });
+                    }
+                    _ => {}
                 })
                 .build(app)?;
 

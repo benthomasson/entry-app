@@ -8,7 +8,10 @@ pub fn format_entry_line(entry: &Entry) -> String {
 pub fn format_entry_detail(entry: &Entry) -> String {
     format!(
         "# {}\n**Date:** {}\n**Time:** {}\n**Path:** {}\n",
-        entry.title, entry.date, entry.time, entry.path.display()
+        entry.title,
+        entry.date,
+        entry.time,
+        entry.path.display()
     )
 }
 

@@ -2,10 +2,7 @@ use std::path::Path;
 
 use crate::{format, search};
 
-pub fn cmd_search(
-    entries_dir: &Path,
-    query: &str,
-) -> Result<(), Box<dyn std::error::Error>> {
+pub fn cmd_search(entries_dir: &Path, query: &str) -> Result<(), Box<dyn std::error::Error>> {
     let results = search::search_entries(entries_dir, query)?;
 
     if results.is_empty() {

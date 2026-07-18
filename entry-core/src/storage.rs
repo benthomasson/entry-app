@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use crate::types::{Entry, slugify};
+use crate::types::{slugify, Entry};
 
 const DEFAULT_TEMPLATE: &str = "## Overview
 
@@ -27,7 +27,11 @@ pub fn create_entry(
     let slug = slugify(title);
     let filename = format!("{}.md", slug);
 
-    let dir = entries_dir.join("entries").join(&year).join(&month).join(&day);
+    let dir = entries_dir
+        .join("entries")
+        .join(&year)
+        .join(&month)
+        .join(&day);
     std::fs::create_dir_all(&dir)?;
 
     let file_path = dir.join(&filename);

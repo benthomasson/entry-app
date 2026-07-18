@@ -29,9 +29,7 @@ enum Commands {
     },
 
     /// Open an existing entry in $EDITOR
-    Edit {
-        path: PathBuf,
-    },
+    Edit { path: PathBuf },
 
     /// List entries
     List {
@@ -42,14 +40,10 @@ enum Commands {
     },
 
     /// Search across entries
-    Search {
-        query: String,
-    },
+    Search { query: String },
 
     /// Print entry content
-    Show {
-        path: String,
-    },
+    Show { path: String },
 
     /// Initialize entries directory and git repo
     Init,
@@ -61,7 +55,7 @@ enum Commands {
 fn main() {
     let cli = Cli::parse();
 
-    let entries_dir = cli.dir.unwrap_or_else(|| config::load_entries_dir());
+    let entries_dir = cli.dir.unwrap_or_else(config::load_entries_dir);
 
     let result = match cli.command {
         Commands::Init => commands::init::cmd_init(&entries_dir),
@@ -71,7 +65,13 @@ fn main() {
             rt.block_on(mcp::run_server(&entries_dir))
         }
 
-        Commands::Create { title, content, content_file, edit, quiet } => {
+        Commands::Create {
+            title,
+            content,
+            content_file,
+            edit,
+            quiet,
+        } => {
             let body = if let Some(file) = content_file {
                 Some(std::fs::read_to_string(&file).unwrap_or_else(|e| {
                     eprintln!("Failed to read content file: {}", e);
@@ -80,13 +80,7 @@ fn main() {
             } else {
                 content
             };
-            commands::create::cmd_create(
-                &entries_dir,
-                &title,
-                body.as_deref(),
-                edit,
-                quiet,
-            )
+            commands::create::cmd_create(&entries_dir, &title, body.as_deref(), edit, quiet)
         }
 
         Commands::Edit { path } => {
@@ -114,13 +108,9 @@ fn main() {
             commands::list::cmd_list(&entries_dir, since.as_deref(), until.as_deref())
         }
 
-        Commands::Search { query } => {
-            commands::search::cmd_search(&entries_dir, &query)
-        }
+        Commands::Search { query } => commands::search::cmd_search(&entries_dir, &query),
 
-        Commands::Show { path } => {
-            commands::show::cmd_show(&entries_dir, &path)
-        }
+        Commands::Show { path } => commands::show::cmd_show(&entries_dir, &path),
     };
 
     if let Err(e) = result {
