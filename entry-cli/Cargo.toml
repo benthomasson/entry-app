@@ -1,0 +1,15 @@
+[package]
+name = "entry-cli"
+version = "0.1.0"
+edition = "2021"
+description = "Entry system CLI"
+license = "MIT"
+
+[[bin]]
+name = "entry"
+path = "src/main.rs"
+
+[dependencies]
+entry-core = { path = "../entry-core" }
+clap = { version = "4", features = ["derive"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "io-std"] }
